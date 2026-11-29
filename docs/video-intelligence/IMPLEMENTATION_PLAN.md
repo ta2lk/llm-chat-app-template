@@ -7,6 +7,7 @@
 - Inspect the current migration sequence and existing five-table memory schema before adding SQL migrations.
 - Check Windows Node.js, FFmpeg/ffprobe, Ollama, and Whisper availability.
 - Keep production Worker and production D1 untouched.
+- Render Free is limited to the dashboard/presentation tier; do not place video processing or durable state there.
 
 ### M1 — Data model and protected API
 - Add owner-scoped D1 tables for sources, rights grants, candidates, jobs, assets, approvals, publishing attempts, and audit events.
