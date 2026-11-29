@@ -5,6 +5,7 @@
  * Memory access is disabled until D1 and Cloudflare Access are configured.
  */
 import { Env, ChatMessage } from "./types";
+import { createAuthRedirect, verifySessionToken } from "./auth-bridge";
 import { handleResearchRequest, searchForChat } from "./research";
 import { runChatModel } from "./model";
 const SYSTEM_PROMPT =
@@ -50,6 +51,9 @@ async function getAccessKeys(issuer: string): Promise<AccessJwk[]> {
 
 /** Verify the Cloudflare Access JWT signature, issuer, audience and time claims. */
 async function requireAccessIdentity(request: Request, env: Env): Promise<AccessClaims | null> {
+	const sessionIdentity = await verifySessionToken(request, env);
+	if (sessionIdentity?.sub) return sessionIdentity;
+	if ((request.headers.get("Authorization") ?? "").startsWith("Bearer ")) return null;
 	if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return null;
 	const domain = env.ACCESS_TEAM_DOMAIN.replace(/^https?:\/\//, "").replace(/\/$/, "");
 	const issuer = `https://${domain}`;
@@ -144,6 +148,15 @@ async function handleMemoryRequest(request: Request, env: Env): Promise<Response
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
 		const url = new URL(request.url);
+
+		// Cloudflare Access protects this top-level login endpoint. The bridge returns a 10-minute
+		// HMAC session token to the fixed Render origin in the URL fragment.
+		if (url.pathname === "/auth/start") {
+			if (request.method !== "GET") return new Response("Method not allowed", { status: 405 });
+			const identity = await requireAccessIdentity(request, env);
+			if (!identity?.sub) return json({ error: "Cloudflare Access login required" }, 401);
+			return createAuthRedirect(request, env, identity);
+		}
 
 		if (url.pathname === "/" || !url.pathname.startsWith("/api/")) {
 			return env.ASSETS.fetch(request);
