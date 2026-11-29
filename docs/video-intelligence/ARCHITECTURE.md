@@ -9,7 +9,8 @@
 
 ## Deployment topology
 ### Render Free — presentation layer only
-- Prefer a Render Static Site for the dashboard UI; it has no always-on compute process to exhaust the free web-service instance hours.
+- Use the Render Static Site defined in `render.yaml` for the dashboard UI; it is free and does not spin down like a Free Web Service.
+- Render rewrites `/api/*` to the branch preview Worker so the browser uses a same-origin API path and the Authorization header is forwarded.
 - If a Render Free Web Service is required, restrict it to lightweight HTTP/static serving and health checks. The free instance has 512 MB RAM, 0.1 CPU, spins down after 15 minutes without inbound traffic, and has an ephemeral filesystem.
 - Do not run FFmpeg, Whisper, Ollama, video downloads, long-running jobs, queues, or scheduled production tasks on Render Free.
 - Do not store media, SQLite databases, uploads, or durable job state on the Render filesystem.
