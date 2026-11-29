@@ -38,11 +38,15 @@ The session token is short-lived and held only in JavaScript memory. A page relo
 
 ### Cloudflare Access application scope
 
-For the Render proxy design, the Access application on the branch preview Worker must protect **only**:
+Keep Cloudflare Access enabled for the branch preview Worker and restrict it to the owner's approved email identity. Add a **public path override for `/api/*`** to the Access rule that protects this Worker (or the applicable all-Workers rule if that is the rule currently protecting it).
 
-`feature-ta2lk-video-intelligence-v1-llm-chat-app-template.muhamad-rasol-allah1.workers.dev/auth/start*`
+This exception is intentional: Render's server-side rewrite calls the Worker without a browser Access cookie. The Worker itself then requires and verifies the short-lived HMAC Bearer token on API requests. All non-API routes, including `/auth/start`, remain behind Cloudflare Access.
 
-Do not apply the Access edge redirect to `/api/*`: those requests are server-side Render rewrites and cannot complete an interactive browser Access login. The Worker itself enforces signed bearer authentication on API requests. Restrict the Access policy to the owner's approved email identity; do not allow all authenticated users.
+In the Cloudflare Access settings for the Worker, add an override with:
+- Behavior: `Public`
+- Path pattern: `/api/*`
+
+Do not make the entire Worker public. Do not add a public override for `/auth/start*`. If an account-level Access rule also protects Workers, verify that the more-specific Worker rule with the `/api/*` override takes precedence.
 
 Keep the Access Team Domain and AUD values already configured in the preview Worker variables. Do not expose Access service tokens or D1 credentials to the browser.
 
@@ -76,11 +80,13 @@ Paste the generated value directly into the Cloudflare secret field. Do not send
 
 ### 3. Configure Cloudflare Access
 
-1. Open the Access application that covers the branch preview Worker hostname.
-2. Scope it to the path `/auth/start*` only (not the whole hostname and not `/api/*`).
-3. Add an Allow policy for the owner's exact email identity.
-4. Confirm the application AUD matches `ACCESS_AUD` in the preview Worker.
-5. Save the application and test the top-level login from the Render site.
+1. Open Workers & Pages and select the `llm-chat-app-template` Worker.
+2. Open its **Access** settings (or the matching Access application if you protect all Workers).
+3. Keep the Worker protected and add a public override for the exact path pattern `/api/*`.
+4. Keep the default Access policy for `/auth/start` and all other non-API paths.
+5. Add an Allow policy for the owner's exact email identity.
+6. Confirm the application AUD matches `ACCESS_AUD` in the preview Worker.
+7. Save the rule and test the top-level login from the Render site.
 
 Do not create a Cloudflare Access service token for browser use.
 
