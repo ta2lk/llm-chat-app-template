@@ -13,6 +13,13 @@ function base64UrlDecode(value: string): Uint8Array {
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
 
+function authError(message: string, status: number): Response {
+  return new Response(JSON.stringify({ error: message }), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+  });
+}
+
 function configuredRenderOrigin(env: { RENDER_ORIGIN?: string }): string | null {
   if (!env.RENDER_ORIGIN) return null;
   try {
@@ -47,12 +54,12 @@ export async function createAuthRedirect(
 ): Promise<Response> {
   const renderOrigin = configuredRenderOrigin(env);
   if (!renderOrigin || !env.SESSION_SECRET || env.SESSION_SECRET.length < 32) {
-    return Response.json({ error: "Render authentication bridge is not configured" }, { status: 503 });
+    return authError("Render authentication bridge is not configured", 503);
   }
 
   const state = new URL(request.url).searchParams.get("state") ?? "";
   if (!/^[A-Za-z0-9_-]{20,128}$/.test(state) || !identity.sub) {
-    return Response.json({ error: "Invalid login state or identity" }, { status: 400 });
+    return authError("Invalid login state or identity", 400);
   }
 
   const now = Math.floor(Date.now() / 1000);
