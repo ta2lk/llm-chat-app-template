@@ -1,0 +1,37 @@
+name: Validate Ta2lk Video Intelligence
+
+on:
+  push:
+    branches:
+      - feature/ta2lk-video-intelligence-v1
+    paths:
+      - 'src/**'
+      - 'scripts/video-worker/**'
+      - 'migrations/**'
+      - 'docs/video-intelligence/**'
+      - 'package.json'
+      - 'wrangler.jsonc'
+      - '.github/workflows/validate-video-intelligence.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ta2lk-video-intelligence-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Type check and Worker dry run
+        run: npm run check
+      - name: Unit tests
+        run: npm test -- --run
