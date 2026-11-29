@@ -8,6 +8,14 @@
 - Free-first: local media processing; Cloudflare D1 stores metadata only. Video binaries stay on the workstation.
 
 ## Deployment topology
+### Render Free — presentation layer only
+- Prefer a Render Static Site for the dashboard UI; it has no always-on compute process to exhaust the free web-service instance hours.
+- If a Render Free Web Service is required, restrict it to lightweight HTTP/static serving and health checks. The free instance has 512 MB RAM, 0.1 CPU, spins down after 15 minutes without inbound traffic, and has an ephemeral filesystem.
+- Do not run FFmpeg, Whisper, Ollama, video downloads, long-running jobs, queues, or scheduled production tasks on Render Free.
+- Do not store media, SQLite databases, uploads, or durable job state on the Render filesystem.
+- Render Free web services do not support persistent disks, background workers, cron jobs, one-off jobs, SSH, or multiple instances. A free Render Postgres database expires after 30 days; do not use it as the system of record.
+- Render frontend-to-API integration requires a configured API origin, CORS, and a verified authentication flow. Do not expose a service-token or D1 credential in browser code. Keep Cloudflare Access/JWT verification at the trusted API boundary.
+
 ### Local Windows media worker
 - Node.js + TypeScript orchestration.
 - FFmpeg and ffprobe for media inspection, trimming, portrait layout, audio handling, subtitles, and MP4 export.
@@ -17,7 +25,7 @@
 - Local workspace for source copies, renders, thumbnails, and evidence exports. Never commit media or secrets to Git.
 
 ### Cloudflare control plane
-- Reuse Worker llm-chat-app-template, D1 binding DB, and Cloudflare Access owner identity.
+- Cloudflare remains the API and persistent metadata control plane even when the UI is hosted on Render. Reuse Worker llm-chat-app-template, D1 binding DB, and Cloudflare Access owner identity.
 - D1 stores sources, rights grants, candidates, jobs, asset metadata, approvals, publish attempts, and audit events.
 - R2 is optional later; v1 keeps media local and stores only relative paths, hashes, and metadata in D1.
 - Do not call paid Workers AI APIs in the critical media pipeline.
