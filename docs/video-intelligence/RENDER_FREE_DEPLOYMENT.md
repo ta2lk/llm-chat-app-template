@@ -45,3 +45,5 @@ Render displays the queue and approval state. The local workstation checks for a
 - https://render.com/docs/free
 - https://render.com/docs/compute-plans
 - https://render.com/docs/cronjobs
+
+The profile is documentation-only at this stage; no Render service has been created or connected. Frontend/API authentication must be implemented and tested before deploying the dashboard to a separate Render hostname.
