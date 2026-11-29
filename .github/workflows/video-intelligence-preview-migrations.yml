@@ -1,0 +1,47 @@
+name: Apply Ta2lk Video Intelligence migrations (isolated preview)
+
+on:
+  push:
+    branches:
+      - feature/ta2lk-video-intelligence-v1
+    paths:
+      - 'migrations/**'
+      - 'wrangler.preview-migrations.jsonc'
+      - '.github/workflows/video-intelligence-preview-migrations.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ta2lk-video-intelligence-preview-d1
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: feature/ta2lk-video-intelligence-v1
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Apply migrations to isolated preview D1 only
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@4.136.1 d1 migrations apply PREVIEW_DB --remote --config wrangler.preview-migrations.jsonc
+      - name: Verify memory and video-intelligence tables
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$(npx --yes wrangler@4.136.1 d1 execute PREVIEW_DB --remote --config wrangler.preview-migrations.jsonc --command 'SELECT CASE WHEN COUNT(DISTINCT name) = 13 THEN "PASS" ELSE "FAIL" END AS verification FROM sqlite_master WHERE type = "table" AND name IN ("conversations","messages","memory_facts","skill_sources","agent_change_log","vi_sources","vi_rights_grants","vi_candidates","vi_jobs","vi_assets","vi_approvals","vi_publish_attempts","vi_audit_events");')"
+          printf "%s\\n" "$output"
+          if ! printf "%s" "$output" | grep -q "PASS"; then
+            echo "::error::Preview D1 is missing required memory or video-intelligence tables."
+            exit 1
+          fi
+          echo "All 13 expected tables are present in isolated preview D1."

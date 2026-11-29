@@ -19,6 +19,38 @@ let chatHistory = [
 	},
 ];
 let isProcessing = false;
+let ta2lkSessionToken = null;
+
+function beginAccessLogin() {
+	const authStartUrl = window.TA2LK_CONFIG?.authStartUrl;
+	if (!authStartUrl) {
+		addMessageToChat("assistant", "إعداد تسجيل الدخول غير مكتمل. تحقق من public/config.js.");
+		return;
+	}
+	const state = crypto.randomUUID().replace(/-/g, "");
+	sessionStorage.setItem("ta2lk_access_state", state);
+	const loginUrl = new URL(authStartUrl);
+	loginUrl.searchParams.set("state", state);
+	window.location.assign(loginUrl.toString());
+}
+
+function initializeAccessSession() {
+	const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+	const token = fragment.get("access_token");
+	if (token) {
+		const returnedState = fragment.get("state");
+		const expectedState = sessionStorage.getItem("ta2lk_access_state");
+		sessionStorage.removeItem("ta2lk_access_state");
+		history.replaceState(null, "", window.location.pathname + window.location.search);
+		if (!expectedState || returnedState !== expectedState) {
+			addMessageToChat("assistant", "فشل التحقق من جلسة الدخول. أعد المحاولة.");
+			return;
+		}
+		ta2lkSessionToken = token;
+		return;
+	}
+	beginAccessLogin();
+}
 
 // Auto-resize textarea as user types
 userInput.addEventListener("input", function () {
@@ -41,6 +73,10 @@ sendButton.addEventListener("click", sendMessage);
  * Sends a message to the chat API and processes the response
  */
 async function sendMessage() {
+	if (!ta2lkSessionToken) {
+		beginAccessLogin();
+		return;
+	}
 	const message = userInput.value.trim();
 
 	// Don't send empty messages
@@ -81,6 +117,7 @@ async function sendMessage() {
 			method: "POST",
 			headers: {
 				"Content-Type": "application/json",
+				"Authorization": `Bearer ${ta2lkSessionToken}`,
 			},
 			body: JSON.stringify({
 				messages: chatHistory,
@@ -97,7 +134,9 @@ async function sendMessage() {
 				// The response may not contain JSON.
 			}
 			if (response.status === 401) {
-				throw new Error("تعذر التحقق من تسجيل الدخول عبر Cloudflare Access. إعدادات Access أو جلسة الدخول غير مكتملة.");
+				ta2lkSessionToken = null;
+				beginAccessLogin();
+				throw new Error("انتهت جلسة الدخول؛ جارٍ إعادة التحقق عبر Cloudflare Access.");
 			}
 			if (response.status === 503) {
 				throw new Error(apiError || "الخادم غير مكتمل الإعداد: تحقق من ربط قاعدة البيانات وإعدادات الخدمة.");
@@ -244,3 +283,7 @@ function consumeSseEvents(buffer) {
 	}
 	return { events, buffer: normalized };
 }
+
+
+// Authenticate through Cloudflare Access before enabling the Render-hosted interface.
+initializeAccessSession();

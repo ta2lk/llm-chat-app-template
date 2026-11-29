@@ -8,6 +8,10 @@ export interface Env {
 	ASSETS: { fetch: (request: Request) => Promise<Response> };
 	/** Optional D1 binding. Configure after creating the database in Cloudflare. */
 	DB?: D1Database;
+	/** Exact public Render Static Site origin, e.g. https://ta2lk-video-intelligence.onrender.com. */
+	RENDER_ORIGIN?: string;
+	/** HMAC secret for short-lived Render session JWTs; configure as a Worker secret, never commit it. */
+	SESSION_SECRET?: string;
 	/** Cloudflare Access team domain, e.g. example.cloudflareaccess.com. */
 	ACCESS_TEAM_DOMAIN?: string;
 	/** Application AUD value from the Cloudflare Access self-hosted application. */
