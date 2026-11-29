@@ -1,4 +1,4 @@
--- PROPOSED DATA MODEL ONLY. Do not apply until existing migrations are inspected.
+-- Reference copy of the v1 schema. The executable migration is migrations/0002_video_intelligence.sql.
 -- D1 stores metadata only; media binaries stay in the local workspace.
 CREATE TABLE vi_sources (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, platform TEXT NOT NULL CHECK(platform IN ('instagram','tiktok','other')), source_url TEXT NOT NULL, creator_handle TEXT, speaker_name TEXT, title TEXT, status TEXT NOT NULL DEFAULT 'submitted', notes TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE INDEX idx_vi_sources_owner_created ON vi_sources(owner_id, created_at DESC);
